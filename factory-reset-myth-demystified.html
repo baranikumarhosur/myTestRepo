@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Product Security Myth, Demystified: Factory Reset Erases All User Data</title>
+<style>
+  :root{
+    --ink:#1b2430;
+    --muted:#5a6573;
+    --blue:#1f5fa8;
+    --blue2:#2f80ed;
+    --green:#247a4d;
+    --amber:#c77d13;
+    --red:#b42318;
+    --bg:#ffffff;
+    --panel:#f6f8fb;
+    --line:#d9e0ea;
+  }
+  *{box-sizing:border-box}
+  body{font-family:Georgia,'Times New Roman',serif; max-width:1040px; margin:0 auto; padding:2rem; line-height:1.78; color:var(--ink); background:var(--bg);}
+  h1{font-size:2.5rem; line-height:1.15; margin:.1rem 0 .5rem}
+  h2{font-size:1.6rem; margin-top:3rem; border-bottom:3px solid #243b53; padding-bottom:.45rem; color:#243b53}
+  h3{font-size:1.18rem; margin-top:1.8rem; color:#223}
+  p{margin:1rem 0}
+  ul,ol{margin:.8rem 0 1rem 1.4rem}
+  li{margin:.35rem 0}
+  a{color:var(--blue); text-decoration:none}
+  a:hover{text-decoration:underline}
+  code{font-family:'Courier New',monospace; background:#f1f4f8; padding:.12em .38em; border-radius:4px; font-size:.88em}
+  .subtitle{font-size:1.1rem; color:var(--muted); font-style:italic; margin-bottom:1.4rem}
+  .author-note{font-size:.88rem; color:#67717e; margin-bottom:2rem}
+  .toc{background:var(--panel); border:1px solid var(--line); padding:1.1rem 1.4rem; border-radius:10px; margin:2rem 0}
+  .toc h3{margin:0 0 .7rem 0}
+  .toc ol{margin:0; padding-left:1.2rem}
+  .lead{font-size:1.08rem}
+  .callout{padding:1rem 1.2rem; border-radius:0 10px 10px 0; margin:1.35rem 0; border-left:5px solid var(--blue); background:#f1f7ff}
+  .warn{border-left-color:var(--red); background:#fff4f3}
+  .ok{border-left-color:var(--green); background:#f1fbf5}
+  .note{border-left-color:var(--amber); background:#fff8ef}
+  .kicker{display:inline-block; font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:#49637f; background:#eef4fb; border:1px solid #d8e4f2; padding:.2rem .55rem; border-radius:999px; margin-bottom:.8rem}
+  .svg-wrap{text-align:center; margin:1.7rem 0 2.2rem; overflow-x:auto}
+  .svg-wrap svg{max-width:100%; height:auto; border:1px solid var(--line); border-radius:12px; background:#fff; display:block; margin:0 auto}
+  .caption{font-size:.82rem; color:#6d7885; margin-top:.45rem}
+  table{border-collapse:collapse; width:100%; margin:1.3rem 0 1.8rem; font-size:.92rem}
+  th{background:#243b53; color:#fff; text-align:left; padding:.8rem .95rem; vertical-align:top}
+  td{padding:.75rem .95rem; border-bottom:1px solid var(--line); vertical-align:top}
+  tr:nth-child(even){background:#fbfcfe}
+  .grid-2{display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin:1rem 0}
+  .card{border:1px solid var(--line); border-radius:10px; padding:1rem 1.1rem; background:#fff}
+  .card h4{margin:.1rem 0 .5rem; font-size:1rem; color:#234}
+  .small{font-size:.9rem; color:var(--muted)}
+  .ref-list li{margin:.5rem 0}
+  .footer-space{height:2rem}
+  @media(max-width:760px){
+    body{padding:1rem}
+    h1{font-size:2rem}
+    .grid-2{grid-template-columns:1fr}
+    table{font-size:.9rem; display:block; width:100%}
+    table thead{display:none}
+    table tbody, table tr, table td{display:block; width:100%}
+    table tr{border:1px solid var(--line); border-radius:10px; margin:0 0 1rem; overflow:hidden; background:#fff}
+    table td{white-space:normal; border-bottom:1px solid var(--line); padding:.75rem .95rem}
+    table td:last-child{border-bottom:none}
+    table td::before{content:attr(data-label); display:block; font-weight:700; color:#243b53; margin-bottom:.25rem}
+  }
+</style>
+</head>
+<body>
+
+<div class="kicker">Product Security · Data Sanitization · Cloud Trust</div>
+<h1>Product Security Myth, Demystified: “Factory reset erases all user data.”</h1>
+<p class="subtitle">Why that belief breaks down in real products — and why cloud trust, logs, tokens, maps, and secondary storage often survive what looks like a clean wipe.</p>
+<p class="author-note">A practical article for product security teams, firmware engineers, cloud architects, privacy leads, incident responders, and decommissioning owners.</p>
+
+<div class="toc">
+  <h3>Table of Contents</h3>
+  <ol>
+    <li>The better thesis</li>
+    <li>What users think reset means</li>
+    <li>Why resets fail technically</li>
+    <li>Cloud relationships can outlive local wipe</li>
+    <li>What if the device certificate is deleted?</li>
+    <li>Industry cases and disclosures</li>
+    <li>What secure decommissioning and reset architecture should look like</li>
+    <li>Conclusion</li>
+    <li>References</li>
+  </ol>
+</div>
+
+<h2>1. The better thesis</h2>
+<p class="lead">Factory reset is usually a <strong>recovery feature</strong> first and a <strong>sanitization feature</strong> only if the product was explicitly designed that way. That difference matters. A reset may remove what the user can still see in the UI while leaving behind the things a next owner, repair technician, forensic examiner, or attacker actually wants: logs, crash dumps, pairing tokens, device identities, Wi-Fi credentials, cloud-side associations, removable storage, and remnants of flash-resident data.</p>
+
+<div class="callout">
+  <strong>Better thesis:</strong> a device can look clean on screen and still remain <em>trusted somewhere else</em> — by a cloud, a mobile app, a fleet service, a home graph, an automation backend, or a retained hardware identity outside the wipe scope.
+</div>
+
+<h2>2. What users think reset means</h2>
+<div class="svg-wrap">
+  <svg viewBox="0 0 960 410" xmlns="http://www.w3.org/2000/svg" aria-label="Expectation versus reality of factory reset">
+    <defs>
+      <linearGradient id="g1" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#2f80ed"/>
+        <stop offset="100%" stop-color="#1f5fa8"/>
+      </linearGradient>
+      <linearGradient id="g2" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#247a4d"/>
+        <stop offset="100%" stop-color="#1f5f3b"/>
+      </linearGradient>
+      <linearGradient id="g3" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#c77d13"/>
+        <stop offset="100%" stop-color="#a86000"/>
+      </linearGradient>
+      <linearGradient id="g4" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#d9534f"/>
+        <stop offset="100%" stop-color="#b42318"/>
+      </linearGradient>
+      <marker id="arr1" markerWidth="10" markerHeight="10" refX="5" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#7fa7d6"/></marker>
+      <marker id="arr2" markerWidth="10" markerHeight="10" refX="5" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#caa57b"/></marker>
+    </defs>
+    <rect x="30" y="30" width="400" height="320" rx="16" fill="#f7fbff" stroke="#d7e5f4"/>
+    <rect x="530" y="30" width="400" height="320" rx="16" fill="#fffaf7" stroke="#f1dfcc"/>
+    <text x="230" y="70" text-anchor="middle" font-size="24" font-weight="bold" fill="#244">What users expect</text>
+    <text x="730" y="70" text-anchor="middle" font-size="24" font-weight="bold" fill="#244">What often happens</text>
+    <rect x="120" y="105" width="220" height="54" rx="10" fill="url(#g1)"/>
+    <text x="230" y="138" text-anchor="middle" font-size="20" font-weight="bold" fill="white">Factory Reset</text>
+    <line x1="230" y1="160" x2="230" y2="210" stroke="#7fa7d6" stroke-width="4" marker-end="url(#arr1)"/>
+    <rect x="80" y="220" width="300" height="84" rx="12" fill="url(#g2)"/>
+    <text x="230" y="249" text-anchor="middle" font-size="20" font-weight="bold" fill="white">All user data gone</text>
+    <text x="230" y="272" text-anchor="middle" font-size="14" fill="#dff6e8">
+      <tspan x="230" dy="0">Privacy, trust, and ownership</tspan>
+      <tspan x="230" dy="17">fully cleared</tspan>
+    </text>
+    <rect x="585" y="100" width="290" height="48" rx="10" fill="url(#g1)"/>
+    <text x="730" y="130" text-anchor="middle" font-size="20" font-weight="bold" fill="white">Factory Reset</text>
+    <line x1="730" y1="148" x2="730" y2="178" stroke="#caa57b" stroke-width="4" marker-end="url(#arr2)"/>
+    <rect x="570" y="188" width="320" height="46" rx="10" fill="url(#g3)"/>
+    <text x="730" y="217" text-anchor="middle" font-size="17" font-weight="bold" fill="white">UI-visible state cleared</text>
+    <rect x="560" y="244" width="340" height="44" rx="8" fill="#ffe3bf" stroke="#efc185"/>
+    <text x="730" y="261" text-anchor="middle" font-size="13" fill="#734900">
+      <tspan x="730" dy="0">accounts disappear from menus · settings revert</tspan>
+      <tspan x="730" dy="15">apps removed</tspan>
+    </text>
+    <rect x="560" y="298" width="340" height="40" rx="8" fill="url(#g4)"/>
+    <text x="730" y="314" text-anchor="middle" font-size="12.5" font-weight="bold" fill="white">
+      <tspan x="730" dy="0">But logs, tokens, identity, maps, cloud state,</tspan>
+      <tspan x="730" dy="15">or side-storage may remain</tspan>
+    </text>
+  </svg>
+  <div class="caption">Figure 1 — “Looks clean” is not the same claim as “all trust, identity, and data were securely sanitized.”</div>
+</div>
+
+<h2>3. Why resets fail technically</h2>
+<p>Resets fail for several recurring reasons:</p>
+<ul>
+  <li><strong>Wrong scope:</strong> only the main user partition or configuration database is reset.</li>
+  <li><strong>Flash behavior:</strong> wear-leveling and remapping leave remnants outside the obvious erase path.</li>
+  <li><strong>Hidden stores:</strong> logs, crash dumps, caches, packet captures, address books, and service partitions are excluded.</li>
+  <li><strong>Credential layering:</strong> a product may have more than one identity or token, and only some are reset.</li>
+  <li><strong>Cloud persistence:</strong> server-side trust objects, automations, device shadows, and ownership metadata remain.</li>
+  <li><strong>Offline reset:</strong> a device can clear local state without ever telling the cloud to revoke or de-register anything.</li>
+</ul>
+
+<div class="svg-wrap">
+  <svg viewBox="0 0 960 430" xmlns="http://www.w3.org/2000/svg" aria-label="Where data survives a reset">
+    <defs>
+      <linearGradient id="p1" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#2f80ed"/><stop offset="100%" stop-color="#1f5fa8"/></linearGradient>
+      <linearGradient id="p2" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#247a4d"/><stop offset="100%" stop-color="#1f5f3b"/></linearGradient>
+      <linearGradient id="p3" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#c77d13"/><stop offset="100%" stop-color="#a86000"/></linearGradient>
+      <linearGradient id="p4" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#d9534f"/><stop offset="100%" stop-color="#b42318"/></linearGradient>
+    </defs>
+    <rect x="60" y="35" width="260" height="78" rx="12" fill="url(#p1)"/>
+    <text x="190" y="67" text-anchor="middle" font-size="22" font-weight="bold" fill="white">Reset workflow</text>
+    <text x="190" y="91" text-anchor="middle" font-size="14" fill="#dcecff">usually targets one obvious data path</text>
+
+    <line x1="320" y1="74" x2="400" y2="74" stroke="#98a9bd" stroke-width="4" marker-end="url(#arr3)"/>
+
+    <rect x="420" y="20" width="470" height="410" rx="16" fill="#fafbfd" stroke="#d8e0ea"/>
+    <text x="655" y="55" text-anchor="middle" font-size="24" font-weight="bold" fill="#244">Actual data/trust surface</text>
+
+    <rect x="460" y="85" width="170" height="72" rx="10" fill="url(#p2)"/>
+    <text x="545" y="116" text-anchor="middle" font-size="18" font-weight="bold" fill="white">User partition</text>
+    <text x="545" y="138" text-anchor="middle" font-size="13" fill="#daf2e3">often reset</text>
+
+    <rect x="680" y="85" width="170" height="72" rx="10" fill="url(#p3)"/>
+    <text x="765" y="112" text-anchor="middle" font-size="18" font-weight="bold" fill="white">Logs / dumps</text>
+    <text x="765" y="134" text-anchor="middle" font-size="13" fill="#fff1d8">often retained</text>
+    <text x="765" y="150" text-anchor="middle" font-size="12" fill="#fff1d8">diagnostics · crash state</text>
+
+    <rect x="460" y="190" width="170" height="72" rx="10" fill="url(#p3)"/>
+    <text x="545" y="217" text-anchor="middle" font-size="18" font-weight="bold" fill="white">Service / side</text>
+    <text x="545" y="239" text-anchor="middle" font-size="13" fill="#fff1d8">partition</text>
+    <text x="545" y="255" text-anchor="middle" font-size="12" fill="#fff1d8">recovery · cache · tools</text>
+
+    <rect x="680" y="190" width="170" height="72" rx="10" fill="url(#p4)"/>
+    <text x="765" y="218" text-anchor="middle" font-size="18" font-weight="bold" fill="white">Identity / tokens</text>
+    <text x="765" y="240" text-anchor="middle" font-size="13" fill="#ffe1df">certs · pairing · refresh</text>
+    <text x="765" y="256" text-anchor="middle" font-size="12" fill="#ffe1df">may be outside reset scope</text>
+
+    <rect x="560" y="292" width="190" height="96" rx="10" fill="url(#p4)"/>
+    <text x="655" y="321" text-anchor="middle" font-size="18" font-weight="bold" fill="white">Cloud-side state</text>
+    <text x="655" y="343" text-anchor="middle" font-size="12.5" fill="#ffe1df">device object · app trust</text>
+    <text x="655" y="360" text-anchor="middle" font-size="11.5" fill="#ffe1df">automation · ownership</text>
+    <text x="655" y="376" text-anchor="middle" font-size="11.5" fill="#ffe1df">metadata</text>
+
+    <line x1="320" y1="74" x2="460" y2="121" stroke="#79c498" stroke-width="3" stroke-dasharray="6,5"/>
+    <text x="353" y="102" font-size="13" fill="#247a4d">what reset usually touches</text>
+
+    <line x1="545" y1="157" x2="545" y2="190" stroke="#c7ced8" stroke-width="2"/>
+    <line x1="630" y1="121" x2="680" y2="121" stroke="#c7ced8" stroke-width="2"/>
+    <line x1="765" y1="157" x2="765" y2="190" stroke="#c7ced8" stroke-width="2"/>
+    <line x1="545" y1="262" x2="575" y2="292" stroke="#c7ced8" stroke-width="2"/>
+    <line x1="765" y1="262" x2="735" y2="292" stroke="#c7ced8" stroke-width="2"/>
+
+    <defs>
+      <marker id="arr3" markerWidth="10" markerHeight="10" refX="5" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#98a9bd"/></marker>
+    </defs>
+  </svg>
+  <div class="caption">Figure 2 — Most reset flows touch only one portion of the product’s real data and trust surface.</div>
+</div>
+
+<h2>4. Cloud relationships can outlive local wipe</h2>
+<p>This is the part many teams initially reject because they picture a single clean trust model: “device has client certificate, reset deletes certificate, therefore cloud trust is gone.” That <em>can</em> be true in a well-designed system. It is just not universally true.</p>
+
+<p>In real products, “relationship with the cloud” is usually not one thing. It is a <strong>stack of state</strong> spread across device, secure element, mobile app, manufacturing backend, fleet service, and cloud control plane. Some of it may be removed by reset. Some may be intentionally preserved. Some may exist only server-side.</p>
+
+<div class="svg-wrap">
+  <svg viewBox="0 0 980 520" xmlns="http://www.w3.org/2000/svg" aria-label="Local wipe versus cloud relationships">
+    <defs>
+      <linearGradient id="devg" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#2f80ed"/><stop offset="100%" stop-color="#1f5fa8"/></linearGradient>
+      <linearGradient id="appg" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#247a4d"/><stop offset="100%" stop-color="#1f5f3b"/></linearGradient>
+      <linearGradient id="cldg" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#7b61ff"/><stop offset="100%" stop-color="#5b42d9"/></linearGradient>
+      <linearGradient id="riskg" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#d9534f"/><stop offset="100%" stop-color="#b42318"/></linearGradient>
+      <marker id="arr4" markerWidth="10" markerHeight="10" refX="5" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#90b4e5"/></marker>
+      <marker id="arr5" markerWidth="10" markerHeight="10" refX="5" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#85c29a"/></marker>
+      <marker id="arr6" markerWidth="10" markerHeight="10" refX="5" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#d18d8a"/></marker>
+      <marker id="arr7" markerWidth="10" markerHeight="10" refX="5" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#c79d57"/></marker>
+    </defs>
+    <rect x="40" y="70" width="250" height="320" rx="16" fill="#f7fbff" stroke="#d8e6f4"/>
+    <text x="165" y="103" text-anchor="middle" font-size="25" font-weight="bold" fill="#244">Device</text>
+    <rect x="75" y="128" width="180" height="54" rx="10" fill="url(#devg)"/>
+    <text x="165" y="160" text-anchor="middle" font-size="18" font-weight="bold" fill="white">OS / user data</text>
+    <rect x="75" y="198" width="180" height="54" rx="10" fill="#f0f5ff" stroke="#b8ccef"/>
+    <text x="165" y="228" text-anchor="middle" font-size="17" font-weight="bold" fill="#2a4f8a">Secure element</text>
+    <text x="165" y="246" text-anchor="middle" font-size="11.5" fill="#47658f" textLength="158" lengthAdjust="spacingAndGlyphs">IDevID / bootstrap key / attestation</text>
+    <rect x="75" y="268" width="180" height="54" rx="10" fill="#fff4e6" stroke="#e8c27b"/>
+    <text x="165" y="298" text-anchor="middle" font-size="16" font-weight="bold" fill="#915f08">Diagnostics store</text>
+    <text x="165" y="316" text-anchor="middle" font-size="11.5" fill="#7a5a1f" textLength="150" lengthAdjust="spacingAndGlyphs">logs · dumps · recovery cache</text>
+    <text x="165" y="360" text-anchor="middle" font-size="13.5" fill="#247a4d">Factory reset often clears only the top box</text>
+
+    <rect x="350" y="120" width="280" height="108" rx="16" fill="#f4fbf6" stroke="#d7eadb"/>
+    <text x="490" y="152" text-anchor="middle" font-size="25" font-weight="bold" fill="#244">Mobile app</text>
+    <text x="490" y="181" text-anchor="middle" font-size="14" fill="#355">
+      <tspan x="490" dy="0">app-side trust records · user auth</tspan>
+      <tspan x="490" dy="18">pairing history · ownership workflow</tspan>
+      <tspan x="490" dy="18">may still trust this device object</tspan>
+    </text>
+
+    <rect x="690" y="55" width="250" height="380" rx="16" fill="#f8f6ff" stroke="#dfd8fb"/>
+    <text x="815" y="90" text-anchor="middle" font-size="25" font-weight="bold" fill="#244">Cloud control plane</text>
+    <rect x="725" y="112" width="180" height="50" rx="10" fill="url(#cldg)"/>
+    <text x="815" y="143" text-anchor="middle" font-size="18" font-weight="bold" fill="white">Device object</text>
+    <rect x="725" y="176" width="180" height="50" rx="10" fill="url(#cldg)"/>
+    <text x="815" y="207" text-anchor="middle" font-size="18" font-weight="bold" fill="white">Fleet / ownership</text>
+    <rect x="725" y="240" width="180" height="50" rx="10" fill="url(#cldg)"/>
+    <text x="815" y="271" text-anchor="middle" font-size="18" font-weight="bold" fill="white">Automation graph</text>
+    <rect x="715" y="304" width="200" height="64" rx="10" fill="url(#cldg)"/>
+    <text x="815" y="331" text-anchor="middle" font-size="18" font-weight="bold" fill="white">History / maps / metadata</text>
+    <text x="815" y="392" text-anchor="middle" font-size="13" fill="#5b42d9">
+      <tspan x="815" dy="0">None of this disappears just because</tspan>
+      <tspan x="815" dy="16">the local UI looks empty</tspan>
+    </text>
+
+    <line x1="290" y1="155" x2="350" y2="155" stroke="#90b4e5" stroke-width="4" marker-end="url(#arr4)"/>
+    <line x1="630" y1="174" x2="690" y2="174" stroke="#85c29a" stroke-width="4" marker-end="url(#arr5)"/>
+    <line x1="255" y1="225" x2="690" y2="120" stroke="#d18d8a" stroke-width="3" stroke-dasharray="7,6" marker-end="url(#arr6)"/>
+    <text x="430" y="84" text-anchor="middle" font-size="12.5" fill="#b42318">
+      <tspan x="430" dy="0">retained hardware identity can preserve</tspan>
+      <tspan x="430" dy="15">bootstrap / commissioning trust</tspan>
+    </text>
+    <line x1="255" y1="295" x2="690" y2="338" stroke="#c79d57" stroke-width="3" stroke-dasharray="7,6" marker-end="url(#arr7)"/>
+    <text x="475" y="366" text-anchor="middle" font-size="12.5" fill="#9c6c13">
+      <tspan x="475" dy="0">logs and metadata can survive</tspan>
+      <tspan x="475" dy="15">outside normal reset path</tspan>
+    </text>
+
+    <rect x="340" y="300" width="300" height="112" rx="12" fill="#fff4f3" stroke="#efc3c0"/>
+    <text x="490" y="327" text-anchor="middle" font-size="17" font-weight="bold" fill="#8f1e16">Cloud relationship survives when:</text>
+    <text x="490" y="349" text-anchor="middle" font-size="13.5" fill="#6c2a25">
+      <tspan x="490" dy="0">server objects are not deleted, app trust remains,</tspan>
+      <tspan x="490" dy="17">or a retained bootstrap identity can</tspan>
+      <tspan x="490" dy="17">re-enroll the device for a new OC</tspan>
+    </text>
+  </svg>
+  <div class="caption">Figure 3 — “Cloud relationship” is usually a stack of state, not a single certificate file on the device filesystem.</div>
+</div>
+
+<h2>5. What if the device certificate is deleted?</h2>
+<p>If by “OC cert” you mean the device’s operational client certificate used for mutual TLS to enterprise cloud services, then your objection is valid <strong>for one specific architecture</strong>:</p>
+
+<div class="callout ok">
+  <strong>If all of the following are true, then a reset really can sever cloud trust:</strong>
+  <ul>
+    <li>the reset deletes the client certificate <em>and</em> its private key,</li>
+    <li>those credentials are not retained in a secure element or separate management domain,</li>
+    <li>there is no bootstrap identity left that can immediately re-enroll the device,</li>
+    <li>the reset causes server-side de-registration or revocation,</li>
+    <li>any existing sessions or tokens are invalidated, and</li>
+    <li>the mobile app’s trust records and cloud automation records are removed too.</li>
+  </ul>
+</div>
+
+<p>The problem is that many real systems do <strong>not</strong> satisfy all six conditions.</p>
+
+<div class="callout note">
+  <strong>Important refinement for BC→OC architectures:</strong> a retained bootstrap identity does <em>not</em> necessarily mean the device still has full operational access to enterprise services. In many products, the long-lived bootstrap or “birth” certificate is intentionally preserved across factory reset so the device can perform only minimal commissioning functions — for example, identify itself, attest platform identity, contact provisioning infrastructure, and obtain a fresh operational certificate. In that design, what survives reset is <strong>bootstrap trust and re-commissioning capability</strong>, not automatic OC-level access to all cloud services.
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h4>Why your assumption is sometimes wrong</h4>
+    <ul>
+      <li><strong>Identity lives outside the wipe scope.</strong> IDevID, LDevID, bootstrap certs, TPM keys, or secure-element identities may be intentionally preserved across factory reset.</li>
+      <li><strong>The cert is not the only credential.</strong> Pairing secrets, refresh tokens, API tokens, app-side grants, MQTT credentials, or cloud-issued session material may still exist.</li>
+      <li><strong>The cloud trusts a server-side object.</strong> The cloud may keep a device record, ownership record, policy bindings, automation links, or fleet association independent of local user data.</li>
+      <li><strong>Reset may happen offline.</strong> The device clears itself locally but never reaches the revocation service.</li>
+      <li><strong>Reset is meant for recovery, not decommissioning.</strong> Vendors sometimes preserve hardware identity so the device can be re-onboarded without factory tooling or RMA.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Concrete enterprise patterns</h4>
+    <ul>
+      <li><strong>Zero-touch reprovisioning:</strong> a manufacturing identity remains so the device can fetch a new operational certificate after reset.</li>
+      <li><strong>Fleet management:</strong> the device object remains in the cloud with serial number, tenant metadata, and policy bindings.</li>
+      <li><strong>Companion-app trust:</strong> the phone app still considers the device “mine,” even after the device UI looks fresh.</li>
+      <li><strong>Telemetry retention:</strong> cloud history, maps, routes, event logs, and prior ownership metadata remain server-side.</li>
+      <li><strong>Local secure store split:</strong> wiping Linux or Android user partitions does not touch keys in a secure enclave, modem, BMC, or service processor.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="callout warn">
+  <strong>Important distinction:</strong> deleting a certificate from the normal filesystem is not the same thing as proving the product’s <em>entire trust chain</em> has been dismantled. The question is not “was one cert file removed?” The question is “can this device or its account graph still authenticate, re-enroll, be claimed, or reveal prior owner state?” In BC→OC designs, the sharper question is: <strong>does reset leave only the intended minimal bootstrap path, or does it also leave unintended prior-owner trust, stale server-side associations, or a re-claim path that is too weak?</strong>
+</div>
+
+<h3>5.1 A simple decision test</h3>
+<table>
+  <thead>
+    <tr><th>Question</th><th>If “yes”</th><th>Risk implication</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Is there a retained hardware/bootstrap identity after reset?</td><td>Device may still perform minimal commissioning functions or obtain a fresh OC.</td><td>Bootstrap trust and re-enrollment capability may outlive local wipe, even if prior OC-based service access does not.</td></tr>
+    <tr><td>Are app-side trust records still present?</td><td>The account may still “know” the device.</td><td>Ownership transfer is incomplete.</td></tr>
+    <tr><td>Does the cloud keep device objects, maps, history, or automation records?</td><td>Server-side data persists independently.</td><td>Privacy and linkage survive reset.</td></tr>
+    <tr><td>Does reset work offline?</td><td>Local wipe may occur without revocation.</td><td>Stale trust can remain active.</td></tr>
+    <tr><td>Are secure-element keys outside the wipe domain?</td><td>Identity may still exist below the OS.</td><td>Reset does not equal decommission.</td></tr>
+  </tbody>
+</table>
+
+<h2>6. Industry cases and disclosures</h2>
+<p>The pattern appears across phones, IoT, vehicles, and enterprise devices.</p>
+<p class="small">Important nuance: many of the strongest examples are <strong>research disclosures, advisories, or privacy exposures</strong> rather than enforcement actions. The table below distinguishes what was exposed, the violation category, and whether a <strong>public reset-related regulatory fine or settlement</strong> was identified. Where no public enforcement outcome was found, that is stated explicitly rather than guessed.</p>
+<table>
+  <thead>
+    <tr><th>Product class</th><th>What remained or was recovered</th><th>Violation category</th><th>Representative source</th><th>Regulatory fine / settlement</th><th>Takeaway</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Android phones</td><td>Photos, texts, app artefacts, Google master tokens, Wi-Fi settings after reset</td><td>Information disclosure; inadequate reset sanitization of prior-owner data</td><td>Cambridge research; Android disclosures CVE-2017-0560 and CVE-2022-20481</td><td>No public reset-specific regulatory fine identified from the cited Android reset disclosures.</td><td>Factory reset bugs and storage behavior can expose previous-owner data.</td></tr>
+    <tr><td>Used Android resale market</td><td>Tens of thousands of photos, messages, emails, searches on supposedly wiped phones</td><td>Post-transfer privacy exposure; ineffective data sanitization before resale</td><td>Avast experiment; reporting by The Verge</td><td>No public regulatory fine identified from the cited resale-market recovery experiment.</td><td>Secondary-market attackers can be just the next buyer.</td></tr>
+    <tr><td>Amazon Echo Dot</td><td>Wi-Fi credentials, location, passwords, tokens after factory reset</td><td>Residual credential and location-data exposure; inadequate deprovisioning controls</td><td>Northeastern research; reporting by PCMag / Ars Technica</td><td>No public reset-specific regulatory fine identified for the cited used-device factory-reset study.</td><td>Wear-leveling and lack of encryption can defeat user assumptions.</td></tr>
+    <tr><td>rabbit r1</td><td>Local logs and pairing data created second-hand risk before reset capability was added</td><td>Ownership-transfer privacy exposure; excessive local logging and retained pairing data</td><td>rabbit security advisory, July 2024</td><td>No public regulatory fine identified from the cited advisory as of article writing.</td><td>No CVE needed for a serious ownership-transfer exposure.</td></tr>
+    <tr><td>Robot vacuums / smart home</td><td>Maps, logs, Wi-Fi data, user IDs, usage partitions surviving reset</td><td>Residential privacy exposure; incomplete local sanitization and retained device telemetry</td><td>Dennis Giese research and talks</td><td>No public reset-specific regulatory fine identified from the cited robot-vacuum research disclosures.</td><td>Home layout and behavioral data are now part of residual risk.</td></tr>
+    <tr><td>Vehicles</td><td>GPS traces, Bluetooth histories, contacts, texts, navigation history, account linkages</td><td>Residual personal-data exposure in transferred vehicles; inadequate infotainment sanitization</td><td>University of Memphis study; Fortify Labs SYNC 3 analysis</td><td>No public reset-specific regulatory fine identified from the cited vehicle-reset studies.</td><td>Vehicle privacy is an ownership-transfer problem, not just a UX problem.</td></tr>
+    <tr><td>Copiers / appliances</td><td>Medical and identity records on returned equipment hard drives</td><td>Protected data disclosure; failure to sanitize embedded storage before asset return</td><td>CBS / Affinity Health Plan case; HHS settlement</td><td><strong>$1,215,780</strong> HHS OCR settlement against Affinity Health Plan for potential HIPAA Privacy and Security Rule violations. This was an owner/operator settlement, not a copier-manufacturer fine.</td><td>Reset/default state and secure sanitization are not the same thing.</td></tr>
+    <tr><td>Enterprise network gear</td><td>Vendor docs distinguish normal reset from secure erase</td><td>Sanitization-control gap; support reset not equivalent to secure decommissioning</td><td>Cisco secure factory reset; Gigamon reset guidance</td><td>No public fine: these are documentation/control examples, not enforcement cases.</td><td>Mature vendors now document that plain reset may not be sanitization.</td></tr>
+  </tbody>
+</table>
+
+<div class="svg-wrap">
+  <svg viewBox="0 0 960 360" xmlns="http://www.w3.org/2000/svg" aria-label="Residual risk by product class">
+    <rect x="70" y="70" width="820" height="42" rx="21" fill="#eef2f7"/>
+    <rect x="70" y="70" width="180" height="42" rx="21" fill="#3bb273"/>
+    <rect x="250" y="70" width="170" height="42" fill="#9cc86b"/>
+    <rect x="420" y="70" width="170" height="42" fill="#f0b24d"/>
+    <rect x="590" y="70" width="160" height="42" fill="#ea7b55"/>
+    <rect x="750" y="70" width="140" height="42" rx="21" fill="#d9534f"/>
+    <text x="480" y="42" text-anchor="middle" font-size="24" font-weight="bold" fill="#244">Residual data/trust impact spectrum</text>
+    <text x="160" y="96" text-anchor="middle" font-size="15" font-weight="bold" fill="white">Mostly local files</text>
+    <text x="335" y="96" text-anchor="middle" font-size="15" font-weight="bold" fill="#254">UI + local app state</text>
+    <text x="505" y="96" text-anchor="middle" font-size="15" font-weight="bold" fill="white">Logs + tokens</text>
+    <text x="670" y="96" text-anchor="middle" font-size="15" font-weight="bold" fill="white">Cloud-linked trust</text>
+    <text x="820" y="96" text-anchor="middle" font-size="15" font-weight="bold" fill="white">Safety / stalking</text>
+
+    <text x="120" y="170" font-size="17" font-weight="bold" fill="#244">Phones</text>
+    <circle cx="330" cy="164" r="8" fill="#f0b24d"/>
+    <text x="355" y="170" font-size="14" fill="#466">tokens, photos, Wi-Fi state</text>
+
+    <text x="120" y="215" font-size="17" font-weight="bold" fill="#244">Smart speakers / IoT</text>
+    <circle cx="330" cy="209" r="8" fill="#ea7b55"/>
+    <text x="355" y="215" font-size="14" fill="#466">cloud auth, location, network creds</text>
+
+    <text x="120" y="260" font-size="17" font-weight="bold" fill="#244">Vehicles</text>
+    <circle cx="330" cy="254" r="8" fill="#d9534f"/>
+    <text x="355" y="260" font-size="14" fill="#466">GPS history, contacts, stalking exposure</text>
+
+    <text x="120" y="305" font-size="17" font-weight="bold" fill="#244">Enterprise appliances</text>
+    <circle cx="330" cy="299" r="8" fill="#ea7b55"/>
+    <text x="355" y="305" font-size="14" fill="#466">PHI, logs, hidden storage, retained keys</text>
+  </svg>
+  <div class="caption">Figure 4 — The privacy and security consequences vary by product class, but the pattern is the same: reset is narrower than users assume.</div>
+</div>
+
+<h2>7. What secure decommissioning and reset architecture should look like</h2>
+<p>A mature product should separate <strong>support reset</strong> from <strong>ownership-transfer sanitization</strong> and from <strong>low-layer recovery/zeroization</strong>. Those three goals overlap, but they are not the same operation.</p>
+
+<div class="grid-2">
+  <div class="card">
+    <h4>Support reset</h4>
+    <ul>
+      <li>Recover a broken device</li>
+      <li>Restore defaults</li>
+      <li>Keep hardware identity if needed for service</li>
+      <li>May preserve logs and management state</li>
+      <li>Useful for field support, not necessarily safe for resale</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Ownership-transfer wipe</h4>
+    <ul>
+      <li>Cryptographic erase or verified secure wipe</li>
+      <li>Clear logs, dumps, caches, removable storage</li>
+      <li>Revoke tokens and de-register from cloud</li>
+      <li>Break app trust and automation graph</li>
+      <li>Generate auditable wipe evidence</li>
+    </ul>
+  </div>
+</div>
+
+<table>
+  <thead>
+    <tr><th>Control</th><th>Why it matters</th><th>Engineering expectation</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Default encryption</td><td>Makes reset more effective if key destruction is tied to wipe</td><td>Key hierarchy documented; user data always encrypted at rest</td></tr>
+    <tr><td>Explicit wipe scope</td><td>Prevents “UI looks clean” false assurance</td><td>Document which partitions, caches, and stores are erased or retained</td></tr>
+    <tr><td>Cloud de-registration</td><td>Removes server-side trust and ownership state</td><td>Reset must revoke sessions, device objects, and app links</td></tr>
+    <tr><td>Secure-element policy</td><td>Hardware identities often survive reset</td><td>Decide which identities persist and why; do not leave it implicit</td></tr>
+    <tr><td>Offline-safe ownership transfer</td><td>Revocation cannot depend on perfect connectivity</td><td>Queue or attest reset state; require re-claim workflow before reuse</td></tr>
+    <tr><td>Verification evidence</td><td>Without evidence, “reset” is marketing language</td><td>Produce audit log, wipe code path version, and completion result</td></tr>
+  </tbody>
+</table>
+
+<h3>7.1 Should a factory reset use crypto shredding or cryptographic erase?</h3>
+<p>Use the term <strong>cryptographic erase</strong>. “Crypto shredding” is a common informal phrase, but NIST SP 800-88 Rev. 2 uses <strong>cryptographic erase (CE)</strong> and defines it as a <strong>purge sanitization technique</strong> in which the relevant confidentiality-protecting key material is sanitized so recovery of the decrypted target data is infeasible.</p>
+
+<div class="callout ok">
+  <strong>Recommendation:</strong> for modern encrypted products, factory reset should use <strong>cryptographic erase as the primary local sanitization mechanism</strong> <em>if</em> its preconditions are actually true.
+</div>
+
+<div class="callout warn">
+  <strong>A simple <code>rm</code> command is not an acceptable sanitization mechanism for factory reset.</strong> It removes filesystem references, not the underlying remanent data across flash translation layers, journals, wear-leveling pools, caches, side partitions, removable media, or server-side trust state. At best, <code>rm</code> is ordinary file deletion; it is not a defensible reset or decommissioning control for ownership transfer, RMA, or privacy claims.
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h4>Use cryptographic erase when</h4>
+    <ul>
+      <li>all sensitive target data is encrypted at rest under keys you can reliably destroy,</li>
+      <li>the destroyed key material is not recoverable from plaintext backups, caches, or mirrored stores,</li>
+      <li>the key hierarchy is documented and implemented correctly,</li>
+      <li>you can prove which data is covered by the destroyed keys, and</li>
+      <li>the device can attest reset completion.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Do not rely on cryptographic erase alone when</h4>
+    <ul>
+      <li>logs, crash dumps, removable media, or side partitions store plaintext or separately encrypted data,</li>
+      <li>some secrets live in a secure element, modem, BMC, or auxiliary processor outside the wiped domain,</li>
+      <li>the device is not encrypted by default, or</li>
+      <li>you cannot prove that key destruction covers the actual data you are trying to sanitize.</li>
+    </ul>
+  </div>
+</div>
+
+<p>So the right design is usually:</p>
+<ul>
+  <li><strong>Cryptographic erase for encrypted user data</strong></li>
+  <li><strong>Explicit deletion / sanitize commands for non-covered stores</strong> such as logs, crash dumps, removable media, and recovery caches</li>
+  <li><strong>Credential teardown</strong> for OC/private key, refresh tokens, sessions, claim tokens, app trust, and server-side ownership state</li>
+  <li><strong>Intentional policy for BC/bootstrap identity</strong> if it is preserved for recommissioning</li>
+</ul>
+
+<div class="callout note">
+  <strong>BC→OC implication:</strong> preserving a birth/bootstrap certificate across reset is compatible with cryptographic erase, provided the BC is <em>not</em> what protects user data and does <em>not</em> by itself grant prior operational service access. In that model, CE destroys the user-data protection keys and operational trust material, while BC survives only to support minimal recommissioning.
+</div>
+
+<h3>7.2 Reset policy by use case</h3>
+<table>
+  <thead>
+    <tr><th>Use case</th><th>Recommended reset mode</th><th>What must happen</th><th>BC preserved?</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Routine support reset, same owner</td><td>Support reset</td><td>Restore defaults, clear user-facing state as needed, preserve serviceability; may keep diagnostics if policy allows</td><td>Usually yes</td></tr>
+    <tr><td>Ownership transfer / account transfer</td><td>Ownership-transfer wipe</td><td>Cryptographic erase user data; destroy OC/private key and sessions; unlink app trust; clear local logs/dumps within scope; remove server-side ownership and automation bindings</td><td>Often yes, if BC is bootstrap-only</td></tr>
+    <tr><td>Upgrade to newer model / redeploy old unit</td><td>Ownership-transfer wipe if device leaves custody; support reset only if it stays under same owner and same trust boundary</td><td>Treat trade-in, resale, refurbishment, and cross-tenant redeployments like ownership transfer, not like ordinary reset</td><td>Usually yes</td></tr>
+    <tr><td>RMA / return to vendor</td><td>RMA zeroize</td><td>Strongest local sanitization available; cryptographic erase plus explicit cleanup of logs, crash dumps, configs, tokens, removable media handling, and cloud/account unlinking before the unit leaves the customer boundary</td><td>Possibly yes, if vendor policy requires BC for refurbishment and BC alone cannot access tenant services</td></tr>
+    <tr><td>Stuck / bricked system</td><td>Recovery-layer zeroize</td><td>If the normal OS cannot boot or is compromised, reset must still be possible from a lower trusted layer; if even that is impossible, treat sanitization as failed and escalate to controlled reflash, depot recovery, or destruction</td><td>Policy-dependent</td></tr>
+  </tbody>
+</table>
+
+<div class="callout warn">
+  <strong>RMA rule of thumb:</strong> if a device is leaving the customer’s custody, do not rely on an app-only reset. Use the strongest zeroize path you have, and if that path cannot be executed because the device is too damaged, handle the unit as unsanitized media.
+</div>
+
+<h3>7.3 How does the device know which kind of reset you mean?</h3>
+<p>It usually <strong>does not know from the wipe primitive alone</strong>. A button press, a web call, and an app action are different <em>channels</em>, but the sanitization engine underneath them cannot reliably infer business intent such as “same-owner troubleshooting,” “ownership transfer,” or “RMA return” unless that intent is explicitly carried into the reset flow.</p>
+
+<div class="callout warn">
+  <strong>Core design rule:</strong> do not expect the device to infer lifecycle intent from the fact that “factory reset” was invoked. <strong>Intent must be explicit.</strong> The reset request should include a reset mode, and the lower trusted reset layer should execute the policy mapped to that mode.
+</div>
+
+<table>
+  <thead>
+    <tr><th>Trigger channel</th><th>What it inherently knows</th><th>What it usually does <em>not</em> know</th><th>Typical use</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Local button / pinhole / button combination</td><td>Physical presence on the unit</td><td>Whether the owner intends support reset, decommission, transfer, or RMA</td><td>Recovery when UI is unavailable; field reset; last-resort local wipe</td></tr>
+    <tr><td>Local web UI / HTTPS admin call</td><td>Authenticated admin context, device reachability, local config state</td><td>Whether cloud/account unlinking has been completed elsewhere</td><td>Troubleshooting, managed reset, explicit admin decommission flow</td></tr>
+    <tr><td>Companion mobile app</td><td>User account identity, home/site context, ownership metadata</td><td>Whether the device can successfully complete low-layer local erase if the OS is unhealthy</td><td>Consumer ownership transfer, app-linked cloud/account cleanup</td></tr>
+    <tr><td>Cloud / fleet manager / remote API</td><td>Tenant, device object, ownership state, policy, fleet context</td><td>Whether the local device is healthy enough to run the wipe immediately</td><td>Remote decommission, large-scale fleet operations</td></tr>
+  </tbody>
+</table>
+
+<p>That is why well-designed products usually separate:</p>
+<ul>
+  <li><strong>intent selection</strong> — done in the app, admin UI, or fleet plane,</li>
+  <li><strong>authorization</strong> — performed where user/tenant context exists, and</li>
+  <li><strong>authoritative erase execution</strong> — performed in a lower trusted local reset environment.</li>
+</ul>
+
+<h4>What industry reality looks like</h4>
+<table>
+  <thead>
+    <tr><th>Product / domain</th><th>Observed reset behavior</th><th>What that tells us</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Google Nest Wifi / Google Wifi</strong><br>Consumer / connected home</td><td>Google documents that an <strong>app-initiated</strong> factory reset clears device data <em>and</em> removes the router/points from the user’s Google Account. The same product also supports physical factory reset procedures.</td><td>The app path has account context, so it can orchestrate cloud/account unlinking. Physical reset can wipe locally, but cloud cleanup is cleaner when initiated from the account-aware layer.</td></tr>
+    <tr><td><strong>Cisco Meraki</strong><br>Enterprise networking</td><td>Meraki states that a local factory reset clears local config, but if the device is still in the dashboard network it will <strong>re-download its previous configuration</strong> when it comes back online. To fully reset management ownership, you must remove/unclaim it from the dashboard/network.</td><td>Physical reset alone is not decommissioning. Ownership and management state live in the control plane.</td></tr>
+    <tr><td><strong>Digi routers / controllers</strong><br>Industrial / OT / critical infrastructure adjacent</td><td>Digi explicitly exposes <strong>multiple reset modes</strong> (config reset, keep-known-working-APNs, factory reset) and different trigger methods (button, web UI, CLI). Some modes preserve connectivity; stronger modes erase more, including keys/certs in specific workflows.</td><td>This is a mature pattern: the device does not guess intent; the product defines reset <em>modes</em> for different operational goals.</td></tr>
+    <tr><td><strong>Moxa industrial routers / switches</strong><br>Industrial control / OT</td><td>Moxa documents variants such as factory default with certificates retained versus options that also delete logs and credential keys or use <code>no cert</code> to remove installed certificates.</td><td>Industrial products often separate “return config to default” from “wipe logs and credentials.” Again, reset intent is explicit, not inferred.</td></tr>
+  </tbody>
+</table>
+
+<div class="callout note">
+  <strong>Reality across domains:</strong> consumer products often couple app reset with account unlink; enterprise products often require separate cloud/controller unclaim; industrial products often expose several reset modes because field recovery and decommissioning are operationally different tasks.
+</div>
+
+<p>So the clean architecture is not “one reset means everything.” It is:</p>
+<ol>
+  <li><strong>Support reset</strong> — get me back to a working default under the same owner.</li>
+  <li><strong>Ownership-transfer wipe</strong> — remove operational trust, user data, app bindings, and cloud ownership state.</li>
+  <li><strong>RMA zeroize</strong> — strongest practical local sanitization before the device leaves the trust boundary.</li>
+</ol>
+
+<h3>7.4 Should reset exist at the app layer or the boot/recovery layer?</h3>
+<p><strong>Both</strong> — but they should play different roles.</p>
+
+<div class="svg-wrap">
+  <svg viewBox="0 0 980 390" xmlns="http://www.w3.org/2000/svg" aria-label="Reset architecture layers">
+    <defs>
+      <linearGradient id="ra1" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#2f80ed"/><stop offset="100%" stop-color="#1f5fa8"/></linearGradient>
+      <linearGradient id="ra2" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#247a4d"/><stop offset="100%" stop-color="#1f5f3b"/></linearGradient>
+      <linearGradient id="ra3" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#c77d13"/><stop offset="100%" stop-color="#a86000"/></linearGradient>
+      <linearGradient id="ra4" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#d9534f"/><stop offset="100%" stop-color="#b42318"/></linearGradient>
+      <marker id="rar1" markerWidth="10" markerHeight="10" refX="5" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#8fb4e4"/></marker>
+      <marker id="rar2" markerWidth="10" markerHeight="10" refX="5" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#86c39a"/></marker>
+    </defs>
+    <text x="490" y="30" text-anchor="middle" font-size="23" font-weight="bold" fill="#244">
+      <tspan x="490" dy="0">Recommended reset architecture</tspan>
+      <tspan x="490" dy="24">for embedded Linux products</tspan>
+    </text>
+    <rect x="70" y="88" width="250" height="92" rx="14" fill="url(#ra1)"/>
+    <text x="195" y="121" text-anchor="middle" font-size="22" font-weight="bold" fill="white">App / UI layer</text>
+    <text x="195" y="145" text-anchor="middle" font-size="13.5" fill="#dcecff">user intent · warnings · account unlink</text>
+    <text x="195" y="163" text-anchor="middle" font-size="13.5" fill="#dcecff">cloud cleanup orchestration</text>
+
+    <rect x="365" y="88" width="250" height="92" rx="14" fill="url(#ra2)"/>
+    <text x="490" y="116" text-anchor="middle" font-size="19.5" font-weight="bold" fill="white">
+      <tspan x="490" dy="0">Recovery / trusted</tspan>
+      <tspan x="490" dy="18">reset layer</tspan>
+    </text>
+    <text x="490" y="149" text-anchor="middle" font-size="13" fill="#ddf7e6">verified, minimal, same wipe primitive</text>
+    <text x="490" y="166" text-anchor="middle" font-size="13" fill="#ddf7e6">works when app image is bad</text>
+
+    <rect x="660" y="88" width="250" height="92" rx="14" fill="url(#ra3)"/>
+    <text x="785" y="121" text-anchor="middle" font-size="21" font-weight="bold" fill="white">Key / storage backends</text>
+    <text x="785" y="145" text-anchor="middle" font-size="13.5" fill="#fff1d8">destroy DEKs, OC, sessions, logs</text>
+    <text x="785" y="163" text-anchor="middle" font-size="13.5" fill="#fff1d8">preserve BC only if policy allows</text>
+
+    <line x1="320" y1="133" x2="365" y2="133" stroke="#8fb4e4" stroke-width="4" marker-end="url(#rar1)"/>
+    <line x1="615" y1="133" x2="660" y2="133" stroke="#86c39a" stroke-width="4" marker-end="url(#rar2)"/>
+
+    <rect x="100" y="228" width="780" height="118" rx="14" fill="#fff4f3" stroke="#efc3c0"/>
+    <text x="490" y="257" text-anchor="middle" font-size="18" font-weight="bold" fill="#8f1e16">Do not expose a production U-Boot shell as the reset mechanism</text>
+    <text x="490" y="281" text-anchor="middle" font-size="14" fill="#6b2b26">
+      <tspan x="490" dy="0">Use a narrow authenticated or physically-gated recovery path instead:</tspan>
+      <tspan x="490" dy="19">signed recovery image · physical presence trigger</tspan>
+      <tspan x="490" dy="19">privileged local service command · factory mode</tspan>
+    </text>
+  </svg>
+  <div class="caption">Figure 5 — The app layer should orchestrate reset, but the authoritative local sanitization path should still exist below the main application image.</div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h4>App layer should handle</h4>
+    <ul>
+      <li>user confirmation and warnings,</li>
+      <li>account unlink / ownership transfer workflow,</li>
+      <li>best-effort cloud de-registration,</li>
+      <li>reset mode selection (support reset vs ownership-transfer wipe),</li>
+      <li>UX, policy messaging, and reporting.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Boot / recovery layer should handle</h4>
+    <ul>
+      <li>authoritative local wipe primitive,</li>
+      <li>cryptographic erase of user-data keys,</li>
+      <li>deletion of OC/private key and local secrets in covered stores,</li>
+      <li>reset execution when the app image is corrupted, compromised, or non-responsive,</li>
+      <li>sanitization evidence written to a trusted completion marker or audit record.</li>
+    </ul>
+  </div>
+</div>
+
+<p>For an embedded-Linux product, the best pattern is usually <strong>not</strong> “factory reset via open U-Boot console.” The better pattern is:</p>
+<ol>
+  <li>the app requests reset and records the requested reset mode,</li>
+  <li>the device reboots into a <strong>verified recovery/reset environment</strong>,</li>
+  <li>that environment executes the same authoritative wipe primitive every time,</li>
+  <li>the device comes back only in a post-reset, unclaimed, recommissionable state.</li>
+</ol>
+
+<div class="callout note">
+  <strong>Practical recommendation:</strong> if the normal OS is faulty or compromised, you still want reset to work. So yes — support a lower-layer reset path. But anchor it in a signed recovery or boot-stage flow, not in an unauthenticated production bootloader shell.
+</div>
+
+<h3>7.5 Must factory reset reboot the system and tear down active sessions?</h3>
+<p>The standards and regulations generally care about the <strong>outcome</strong> — secrets, sessions, and user state must not remain usable after reset — not about one mandatory implementation detail such as “you must reboot.” But in practice, for connected embedded products, a <strong>reboot or reboot-into-recovery transition is usually the cleanest and most defensible way</strong> to guarantee the old runtime no longer exists.</p>
+
+<div class="callout ok">
+  <strong>Practical recommendation:</strong> a factory reset should normally <strong>quiesce the running system and then reboot</strong> into either a trusted reset environment or the post-reset state. You may stop daemons, flush sessions, and zero in-memory secrets first, but treating reboot as the terminal phase of reset is the safest design for most Linux-based products.
+</div>
+
+<table>
+  <thead>
+    <tr><th>Question</th><th>Recommended answer</th><th>Why</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Must reset tear down active connections?</td><td>Yes</td><td>Open TLS sessions, MQTT sessions, cached tokens, and IPC channels must not survive in a usable form.</td></tr>
+    <tr><td>Must this be done by reboot specifically?</td><td>Not as a formal universal rule, but usually yes in practice</td><td>You can kill daemons and flush state, but reboot gives stronger assurance that no old process image or in-memory secret remains active.</td></tr>
+    <tr><td>Should reset stop services before wipe?</td><td>Yes</td><td>Quiescing services reduces races, log churn, file corruption, and post-reset leakage.</td></tr>
+    <tr><td>Should a bricked/faulty system still support reset?</td><td>Yes</td><td>If the main app/OS is broken, the product still needs a lower trusted recovery/reset path.</td></tr>
+  </tbody>
+</table>
+
+<p>A good sequence is:</p>
+<ol>
+  <li>mark reset intent and reset mode in trusted persistent state,</li>
+  <li>block new user/admin/API actions,</li>
+  <li>tear down sessions and stop application/network daemons,</li>
+  <li>destroy session keys/tokens and cryptographic material scheduled for reset,</li>
+  <li>reboot into signed recovery/reset environment or continue in a minimal trusted reset mode,</li>
+  <li>perform the authoritative local wipe,</li>
+  <li>reboot again into the post-reset unclaimed/default state if needed.</li>
+</ol>
+
+<div class="callout note">
+  <strong>Reality check:</strong> many commercial products do reboot as part of reset, zeroization, or recovery because it is the simplest way to guarantee runtime teardown. Digi, Oracle, and many recovery-mode implementations explicitly reboot during or after reset workflows. The important requirement is not “reboot for its own sake”; it is “no old runtime state remains live after reset completes.”
+</div>
+
+<h3>7.6 What if BC and OC use the same key pair?</h3>
+<p>This is the hardest lifecycle case. <strong>It is possible, but it is not the cleanest design.</strong> In IoT onboarding ecosystems, you will see both patterns:</p>
+<ul>
+  <li><strong>preferred separation:</strong> BC/IDevID key pair for bootstrap, separate OC/LDevID key pair for operational use,</li>
+  <li><strong>coupled pattern:</strong> the operational certificate is issued over the <em>same</em> manufacturer-generated key pair.</li>
+</ul>
+
+<p>The coupled pattern is real: onboarding specifications and implementations allow an existing manufacturer-generated key to be reused when obtaining an operational certificate. But it creates lifecycle coupling.</p>
+
+<div class="callout warn">
+  <strong>Why same-key BC/OC is awkward:</strong>
+  <ul>
+    <li>you cannot destroy the OC private key without also destroying the BC private key,</li>
+    <li>if that private key is ever compromised, both bootstrap trust and operational trust are compromised,</li>
+    <li>you lose clean separation of duties between manufacturer identity and operator identity,</li>
+    <li>factory reset can no longer mean “destroy operational key material but preserve bootstrap identity,” because they are the same key.</li>
+  </ul>
+</div>
+
+<table>
+  <thead>
+    <tr><th>Design</th><th>Reset consequence</th><th>Security quality</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Separate BC key pair and OC key pair</td><td>Destroy OC key/cert and keep BC for recommissioning</td><td>Preferred</td></tr>
+    <tr><td>Same key pair reused for BC and OC</td><td>You must keep the shared key if BC must survive, so reset can only remove the OC certificate/state, not the underlying private key</td><td>Operationally workable, but weaker lifecycle separation</td></tr>
+  </tbody>
+</table>
+
+<p>If a design uses the <strong>same private/public key pair for BC and OC</strong>, then ordinary factory reset should generally <strong>not delete that shared key pair</strong> <em>unless</em> there is an alternate recovery or reprovisioning path that does not depend on it.</p>
+<ul>
+  <li>delete or invalidate the <strong>OC certificate and all OC-bound operational state</strong>,</li>
+  <li>destroy <strong>session tokens, local app trust, user-data keys, claim state, and server-side operational associations</strong>,</li>
+  <li>preserve the shared asymmetric key only if it is still needed for the standard bootstrap/reprovisioning path,</li>
+  <li>on recommissioning, use the preserved bootstrap identity to obtain a <strong>fresh OC</strong>.</li>
+</ul>
+
+<div class="callout note">
+  <strong>Precise consequence:</strong> deleting the shared BC/OC key pair does <em>not</em> necessarily brick the hardware, but it can destroy the normal bootstrap identity and make the device <strong>unreprovisionable through its standard field onboarding path</strong>. If no alternate depot recovery, reflash, or replacement bootstrap credential exists, that can become an <strong>operational brick</strong> even if the hardware still powers on.
+</div>
+
+<div class="callout note">
+  <strong>So what does reset mean in a same-key BC/OC design?</strong> It means “remove operational authorization and operational data, but preserve the underlying bootstrap key if that key is still required for the intended reprovisioning model.” In other words, reset removes the <strong>certificate/state layer</strong> of operational trust, not necessarily the <strong>shared asymmetric key</strong> itself.
+</div>
+
+<p>That is workable, but it is still less robust than separate keys. If you are designing a new platform, prefer:</p>
+<ul>
+  <li>BC key pair: long-lived, secure-element backed, bootstrap-only,</li>
+  <li>OC key pair: separate, field-issued, operational, revocable/rotatable independent of BC.</li>
+</ul>
+
+<p>If a platform cannot change the architecture now, then document it explicitly:</p>
+<ul>
+  <li>BC and OC share one key pair,</li>
+  <li>ordinary factory reset preserves that key pair unless an alternate bootstrap path exists,</li>
+  <li>factory reset destroys only the OC certificate/state and all operational trust artifacts,</li>
+  <li>reprovisioning issues a fresh OC over the preserved BC-backed key.</li>
+</ul>
+
+<h3>7.7 What else teams often miss</h3>
+<ul>
+  <li><strong>Reset taxonomy:</strong> define separate modes for support reset, ownership-transfer wipe, and RMA zeroize.</li>
+  <li><strong>Power-loss behavior:</strong> specify what happens if power dies halfway through reset.</li>
+  <li><strong>Removable media:</strong> SD cards, USB storage, and field-replaceable modules are often out of scope unless explicitly handled.</li>
+  <li><strong>Server-side cleanup:</strong> device shadow, app trust, automation graph, fleet metadata, and claim state need explicit teardown.</li>
+  <li><strong>Secure-element policy:</strong> document exactly which identities survive reset and why.</li>
+  <li><strong>Reset evidence:</strong> provide an auditable completion signal rather than just rebooting and hoping.</li>
+  <li><strong>Claim-flow hardening:</strong> if BC survives, recommissioning must require the right owner / tenant authorization and must not silently reconnect to stale trust.</li>
+  <li><strong>Compromised-OS scenario:</strong> assume malware may try to fake a reset; keep the final wipe primitive in a lower trusted layer.</li>
+</ul>
+
+<h2>8. Conclusion</h2>
+<p>The claim “factory reset erases all user data” is too broad to trust. Sometimes it is true. Often it is only partially true. In modern connected products, the right question is no longer “did the local UI go back to defaults?” It is:</p>
+
+<div class="callout note">
+  <strong>After reset, what data, keys, identities, sessions, app trusts, server-side objects, and ownership relationships still exist anywhere in the system?</strong>
+</div>
+
+<p>If the answer is not explicit, testable, and evidenced, then the reset function should be treated as a <strong>recovery control</strong>, not a <strong>sanitization guarantee</strong>.</p>
+
+<h2>9. References</h2>
+<ul class="ref-list">
+  <li>University of Cambridge, <a href="https://www.cl.cam.ac.uk/archive/rja14/Papers/fr_most15.pdf">Security Analysis of Android Factory Resets</a></li>
+  <li>BBC, <a href="https://www.bbc.com/news/technology-32844310">Security warning over Android phone reset systems</a></li>
+  <li>Android Security Bulletin April 2017, CVE-2017-0560</li>
+  <li>Android Security Bulletin February 2023, CVE-2022-20481</li>
+  <li>The Verge, <a href="https://www.theverge.com/2014/7/8/5881573/test-shows-data-can-be-recovered-from-wiped-android-phones">data recovered from wiped Android phones</a></li>
+  <li>PCMag, <a href="https://uk.pcmag.com/smart-home/134326/researchers-demonstrate-privacy-implications-of-selling-used-amazon-echo-dots">privacy implications of selling used Amazon Echo Dots</a></li>
+  <li>rabbit security advisory, <a href="https://rabbit.tech/security-advisory-071124">Factory reset update for r1</a></li>
+  <li>Dennis Giese’s used-IoT and robot-vacuum research and presentations</li>
+  <li>Fortify Labs, <a href="https://www.fortifylabs.io/connected%20vehicles/vehicles/privacy/ford%20ranger/data%20analysis/forensics/2026/02/02/privacy-demonstration-ford-ranger-factory-reset-hu.html">What a Factory Reset Really Deletes</a></li>
+  <li>Action News 5, <a href="https://www.actionnews5.com/2026/07/06/university-memphis-study-finds-driver-data-still-stored-used-cars/">University of Memphis study on used cars</a></li>
+  <li>CBS News, <a href="https://www.cbsnews.com/news/photocopier-fallout-company-notifies-409000-of-data-breach/">Photocopier Fallout: Company Notifies 409,000 of Data Breach</a></li>
+  <li>HHS OCR, Affinity Health Plan photocopier breach settlement</li>
+  <li>Cisco, <a href="https://www.cisco.com/c/en/us/support/docs/routers/xe-sd-wan-routers/226056-perform-a-secure-factory-reset-on-sd.html">Perform a Secure Factory Reset on SD-WAN cEdge Routers</a></li>
+  <li>Gigamon, <a href="https://docs.gigamon.com/gv-hc1-614/Content/GV-Sanitization/Factory%20Reset%20Guidelines%20for%20GigaVUE-FM-GigaVUE-OS%20Devices%20.html?TocPath=_____14">Factory Reset Guidelines</a></li>
+  <li>NIST SP 800-88 Rev. 2, <a href="https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-88r2.pdf">Guidelines for Media Sanitization</a></li>
+  <li>NIST CSRC Glossary, <a href="https://csrc.nist.gov/glossary/term/cryptographic_erase">cryptographic erase</a></li>
+  <li>Google Home and Nest Help, <a href="https://support.google.com/googlehome/answer/6246619?hl=en">Factory reset your Wifi device</a></li>
+  <li>Google Home and Nest Help, <a href="https://support.google.com/googlehome/answer/6246642?hl=en">Google Nest Wifi &amp; your privacy</a></li>
+  <li>Cisco Meraki, <a href="https://documentation.meraki.com/Platform_Management/Dashboard_Administration/Troubleshooting_and_Support/Troubleshooting/Resetting_Cisco_Meraki_Devices_to_Factory_Defaults">Resetting Cisco Meraki Devices to Factory Defaults</a></li>
+  <li>Cisco Meraki, <a href="https://documentation.meraki.com/Platform_Management/Dashboard_Administration/Operate_and_Maintain/Inventory_and_Devices/How_to_Add_and_Remove_Devices_from_Dashboard_Networks">How to Add and Remove Devices from Dashboard Networks</a></li>
+  <li>Digi, <a href="https://docs.digi.com/resources/documentation/digidocs/90002458/device_reset/compare_device_reset_modes.htm">Compare device reset modes and trigger methods</a></li>
+  <li>Digi, <a href="https://docs.digi.com/resources/documentation/digidocs/90002540/device_reset/trigger_a_factory_reset_using_erase_reset_button.htm">Trigger a Factory Reset using the RESET button</a></li>
+  <li>Digi, <a href="https://www.digi.com/support/knowledge-base/digi-z45-decommissioning-procedure">Digi Z45 Decommissioning Procedure</a></li>
+  <li>Moxa Industrial Secure Router CLI manual, <a href="https://www.moxa.com/getmedia/571247e7-7c35-44f0-aef6-e48eb45d8d13/moxa-industrial-secure-routers-cli-manual-v3.0.pdf">reload factory-default [no cert]</a></li>
+  <li>Moxa MX-NOS / MX-ROS manuals on reset-to-default and log/certificate deletion options</li>
+  <li>RFC 8995, <a href="https://www.rfc-editor.org/rfc/rfc8995.pdf">Bootstrapping Remote Secure Key Infrastructure (BRSKI)</a></li>
+  <li>RFC 9733, <a href="https://www.rfc-editor.org/rfc/rfc9733.html">BRSKI with Alternative Enrollment (BRSKI-AE)</a></li>
+  <li>RFC 9646, <a href="https://www.rfc-editor.org/rfc/rfc9646.pdf">Conveying a CSR in Secure Zero-Touch Provisioning</a></li>
+</ul>
+
+<div class="footer-space"></div>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('table').forEach((table) => {
+    const headers = Array.from(table.querySelectorAll('thead th')).map((th) => th.textContent.trim());
+    table.querySelectorAll('tbody tr').forEach((row) => {
+      Array.from(row.children).forEach((cell, index) => {
+        cell.setAttribute('data-label', headers[index] || '');
+      });
+    });
+  });
+});
+</script>
+</body>
+</html>
